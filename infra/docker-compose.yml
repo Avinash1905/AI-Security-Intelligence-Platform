@@ -1,0 +1,46 @@
+services:
+  aisip-api:
+    build:
+      context: ..
+      dockerfile: infra/Dockerfile
+    container_name: aisip-api
+    environment:
+      AISIP_ENV: development
+      AISIP_PORT: "8080"
+      AISIP_DATABASE_URL: postgresql://aisip:${POSTGRES_PASSWORD:-change-me-local}@postgres:5432/aisip
+      AISIP_LOG_LEVEL: INFO
+    ports:
+      - "127.0.0.1:8080:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    restart: unless-stopped
+
+  postgres:
+    image: postgres:16-alpine
+    container_name: aisip-postgres
+    environment:
+      POSTGRES_DB: aisip
+      POSTGRES_USER: aisip
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change-me-local}
+    volumes:
+      - aisip_pgdata:/var/lib/postgresql/data
+      - ./sql/001_schema.sql:/docker-entrypoint-initdb.d/001_schema.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U aisip -d aisip"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped
+
+volumes:
+  aisip_pgdata:
